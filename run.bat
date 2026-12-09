@@ -1,0 +1,94 @@
+@echo off
+setlocal
+cd /d "%~dp0"
+
+REM ===========================================================================
+REM  Builds main.cpp and generates (p).hdf5 in this folder.
+REM  Change P_MAX at the top of main.cpp to control how far it goes.
+REM
+REM  ASCII ONLY. Do not put Japanese text in this file - cmd.exe reads .bat
+REM  as CP932 and mis-parses UTF-8 bytes as commands.
+REM ===========================================================================
+
+echo === Newton over F_p : build and run ===
+echo.
+REM Number of OpenMP threads. Empty = use every logical core.
+REM Each thread holds one a-slab in RAM, so lower this if memory is tight.
+REM set OMP_NUM_THREADS=4
+
+REM --- Prefer MSYS2's g++ if it is installed (it ships HDF5 too) -------------
+set "MSYS_BIN="
+if exist "C:\msys64\mingw64\bin\g++.exe" set "MSYS_BIN=C:\msys64\mingw64\bin"
+if not defined MSYS_BIN if exist "C:\msys64\ucrt64\bin\g++.exe" set "MSYS_BIN=C:\msys64\ucrt64\bin"
+
+if defined MSYS_BIN (
+    echo Using MSYS2 at %MSYS_BIN%
+    set "PATH=%MSYS_BIN%;%PATH%"
+    goto :use_gcc
+)
+
+where g++ >nul 2>&1
+if %errorlevel%==0 goto :use_gcc
+
+where cl >nul 2>&1
+if %errorlevel%==0 goto :use_msvc
+
+echo [ERROR] No C++ compiler found.
+goto :help_install
+
+REM ---------------------------------------------------------------------------
+:use_gcc
+echo [1/2] compiling with g++ ...
+g++ -O2 -std=c++17 -fopenmp -o main.exe main.cpp -lhdf5
+if errorlevel 1 goto :help_install
+goto :run
+
+REM ---------------------------------------------------------------------------
+:use_msvc
+echo [1/2] compiling with MSVC ...
+if "%HDF5_DIR%"=="" set "HDF5_DIR=C:\Program Files\HDF_Group\HDF5\1.14.4"
+if not exist "%HDF5_DIR%\include\hdf5.h" (
+    echo [ERROR] hdf5.h not found under "%HDF5_DIR%"
+    echo         Set HDF5_DIR to your HDF5 install folder, or use MSYS2.
+    goto :help_install
+)
+cl /nologo /EHsc /O2 /utf-8 /openmp /std:c++17 /DH5_BUILT_AS_DYNAMIC_LIB ^
+   main.cpp /I"%HDF5_DIR%\include" /Fe:main.exe /Fo:main.obj ^
+   /link /LIBPATH:"%HDF5_DIR%\lib" hdf5.lib
+if errorlevel 1 goto :help_install
+set "PATH=%HDF5_DIR%\bin;%PATH%"
+goto :run
+
+REM ---------------------------------------------------------------------------
+:help_install
+echo.
+echo --------------------------------------------------------------------
+echo  HDF5 is missing. Easiest fix - install MSYS2 and its HDF5 package.
+echo  Run these in an ADMINISTRATOR command prompt, in order:
+echo.
+echo    winget install -e --id MSYS2.MSYS2
+echo.
+echo    C:\msys64\msys2_shell.cmd -defterm -no-start -mingw64 -c "pacman -Syu --noconfirm"
+echo.
+echo    C:\msys64\msys2_shell.cmd -defterm -no-start -mingw64 -c "pacman -S --noconfirm mingw-w64-x86_64-gcc mingw-w64-x86_64-hdf5"
+echo.
+echo  Then run this run.bat again. It finds MSYS2 automatically.
+echo --------------------------------------------------------------------
+exit /b 1
+
+REM ---------------------------------------------------------------------------
+:run
+echo [2/2] running ...
+echo.
+main.exe
+if errorlevel 1 (
+    echo [ERROR] main.exe failed.
+    exit /b 1
+)
+
+echo.
+echo Generated files:
+dir /b *.hdf5
+echo.
+echo done.
+endlocal
