@@ -8,6 +8,7 @@
 # 生成される図:
 #    img/fig01_orbits_p13.png     p=13 の全軌道（3 つの終わり方）
 #    img/fig02_circle_p13.png     軌道を単位円上に置いた図
+#    img/fig02_heatmap_pair_p211.png  報告書の図 2（図 3 と図 4 を横に並べたもの）
 #    img/fig03_heatmap_p211.png   (a,b) 平面のヒートマップ
 #    img/fig04_layers_p211.png    剰余類で並べ替えた層の図
 #    img/fig05_basin_p211.png     収束する x0 の割合
@@ -31,7 +32,10 @@ plt.rcParams.update({
     "figure.dpi": 130,
     "savefig.dpi": 200,
     "savefig.bbox": "tight",
-    "font.size": 10,
+    "font.size": 8,
+    "axes.labelsize": 8,
+    "xtick.labelsize": 8,
+    "ytick.labelsize": 8,
     "axes.grid": True,
     "grid.alpha": 0.3,
 })
@@ -99,11 +103,11 @@ def fig01():
     color = {"c": AQUA, "l": BLUE, "e": ORANGE}
     marker = {"c": "^", "l": "o", "e": "s"}
     zo = {"l": 2, "e": 3, "c": 4}
-    label = {"c": "converges to the root",
-             "l": "falls into a loop",
-             "e": "hits a zero division"}
+    label = {"c": "converges", "l": "loop", "e": "zero division"}
 
-    fig, ax = plt.subplots(figsize=(8, 5))
+    # 報告書の段幅（約 3.3 in）と同じ寸法で描き、縮小せずに貼る。
+    # ∵ 縮小すると印刷時に目盛りの文字が読めないほど小さくなる。
+    fig, ax = plt.subplots(figsize=(3.3, 1.8), layout="constrained")
     seen_label = set()
     for x0 in range(p):
         seq, st, mu, lam = orbit(nxt, x0)
@@ -112,14 +116,17 @@ def fig01():
             kw["label"] = label[st]
             seen_label.add(st)
         ax.plot(range(len(seq)), seq, marker=marker[st], ls="-", color=color[st],
-                lw=1.6 if st != "l" else 1.1, ms=7 if st != "l" else 5,
+                lw=1.2 if st != "l" else 0.8, ms=4 if st != "l" else 3,
                 alpha=1.0 if st != "l" else 0.75, zorder=zo[st], **kw)
     ax.set_xlabel("step $n$")
     ax.set_ylabel("$x_n$")
-    ax.set_title(f"All orbits for $p={p}$, $f(x)=x^3+{a}x+{b}$  (root: $x=7$)")
-    ax.set_yticks(range(p))
-    ax.legend(loc="upper right", fontsize=9)
-    fig.savefig(f"{OUT}/fig01_orbits_p13.png")
+    ax.set_yticks(range(0, p, 2))
+    ax.set_ylim(-0.5, p - 0.5)
+    h, l = ax.get_legend_handles_labels()
+    order = [l.index(t) for t in ("converges", "zero division", "loop")]
+    fig.legend([h[i] for i in order], [l[i] for i in order], loc="outside upper center",
+               ncol=3, fontsize=7.5, frameon=False, handlelength=2.2)
+    fig.savefig(f"{OUT}/fig01_orbits_p13.png", bbox_inches=None)
     plt.close(fig)
     print("fig01_orbits_p13.png")
 
@@ -255,6 +262,40 @@ def fig03_04_05(p=211):
     plt.close(fig)
     print("fig04_layers_p211.png")
 
+    # --- 報告書の図 2: 図 3 と図 4 を横に並べ、色の目盛りを共有する ---
+    # 紙面の幅（約 7 in）と同じ寸法で描き、縮小せずに貼る。
+    fig, axs = plt.subplots(1, 2, figsize=(7.0, 2.85), layout="constrained")
+    axs[0].imshow(heat, origin="lower", cmap=cmap, norm=norm,
+                  interpolation="nearest", extent=(-0.5, p - 0.5, -0.5, p - 0.5))
+    axs[0].set_xlabel("$b$")
+    axs[0].set_ylabel("$a$")
+    axs[0].set_title("in numerical order", fontsize=8)
+    im = axs[1].imshow(H, origin="lower", cmap=cmap, norm=norm, interpolation="nearest")
+    for v in ba[1:]:
+        axs[1].axhline(v - 0.5, color=INK, lw=1.0)
+    for v in bb[1:]:
+        axs[1].axvline(v - 0.5, color=INK, lw=1.0)
+    # 右図の行・列は並べ替え後の位置なので、数値の目盛りには意味がない。
+    # 代わりに各帯の中央に剰余類の名前を付ける（先頭の 1 行・1 列は a=0, b=0）。
+    def centers(bounds, n):
+        edges = [0] + list(bounds) + [n]
+        return [(edges[i] + edges[i + 1] - 1) / 2 for i in range(len(edges) - 1)]
+    axs[1].set_yticks(centers(ba, p))
+    axs[1].set_yticklabels(["0", "square", "non-\nsquare"][: len(ba) + 1])
+    axs[1].set_xticks(centers(bb, p))
+    axs[1].set_xticklabels((["0", "cube"] + [f"class {c}" for c in range(1, ib)])[: len(bb) + 1])
+    axs[1].tick_params(length=0)
+    axs[1].set_xlabel("$b$, grouped by cubic residue class")
+    axs[1].set_ylabel("$a$, grouped by quadratic residue class")
+    axs[1].set_title("same data, rows and columns reordered", fontsize=8)
+    for ax in axs:
+        ax.grid(False)
+    fig.colorbar(im, ax=axs, label="longest orbit over all $x_0$", extend="both",
+                 shrink=0.9)
+    fig.savefig(f"{OUT}/fig02_heatmap_pair_p211.png", bbox_inches=None)
+    plt.close(fig)
+    print("fig02_heatmap_pair_p211.png")
+
     # --- 図 5: 収束する x0 の割合 ---
     fig, ax = plt.subplots(figsize=(6.5, 5.5))
     im = ax.imshow(basin, origin="lower", cmap=SEQ, interpolation="nearest",
@@ -303,17 +344,17 @@ def fig06():
     pred = [1 / 3, 1 / 2, 0, 1 / 6]
     pois = [np.exp(-1), np.exp(-1), np.exp(-1) / 2, np.exp(-1) / 6]
     w, X = 0.26, np.arange(4)
-    fig, ax = plt.subplots(figsize=(7.5, 4.5))
-    ax.bar(X - w, [obs[k][-1] for k in range(4)], w, color=BLUE,
-           label=f"measured ($p={ps[-1]}$)")
-    ax.bar(X, pred, w, color=ORANGE, label="prediction $(1/3,\\,1/2,\\,0,\\,1/6)$")
-    ax.bar(X + w, pois, w, color=GRAY, label="random map (Poisson)")
+    # 図 1 と同じく、段幅と同じ寸法で描いて縮小せずに貼る。
+    fig, ax = plt.subplots(figsize=(3.3, 1.8), layout="constrained")
+    ax.bar(X - w, [obs[k][-1] for k in range(4)], w, color=BLUE, label="measured")
+    ax.bar(X, pred, w, color=ORANGE, label="predicted")
+    ax.bar(X + w, pois, w, color=GRAY, label="random map")
     ax.set_xticks(X)
-    ax.set_xticklabels([f"{k} preimages" for k in range(4)])
+    ax.set_xticklabels([str(k) for k in range(4)])
+    ax.set_xlabel("number of preimages")
     ax.set_ylabel("fraction of points")
-    ax.set_title("Number of preimages under the Newton map")
-    ax.legend(fontsize=9)
-    fig.savefig(f"{OUT}/fig06_preimage.png")
+    fig.legend(loc="outside upper center", ncol=3, fontsize=7.5, frameon=False)
+    fig.savefig(f"{OUT}/fig06_preimage.png", bbox_inches=None)
     plt.close(fig)
     print("fig06_preimage.png  ", {k: round(obs[k][-1], 4) for k in range(4)})
 
