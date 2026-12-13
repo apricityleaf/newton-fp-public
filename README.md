@@ -8,7 +8,7 @@ Source code for orbit generation, statistical analysis, verification, and figure
 2. Verify the self-consistency of the generated data with `check.py`.
 3. Plot heatmaps on the $(a, b)$-plane and related visualizations using `analyze.py`.
 4. For larger primes $p$, fix a single pair $(a, b)$ and compute orbits for all $x_0$ using `newton_ab.cpp`, then inspect the results with `analyze_ab.py`.
-5. Reproduce the numerical results in the report using `spectral_test.py`, `spectral_many.py`, and `verify_preimage.py`.
+5. Reproduce the numerical results in the report using `spectral_test.py`, `spectral_many.py`, `verify_preimage.py`, and `verify_structure.py`.
 6. Reproduce all figures in the report using `make_figures.py` (no external data required).
 
 ## Files
@@ -25,6 +25,7 @@ Source code for orbit generation, statistical analysis, verification, and figure
 | `spectral_test.py` | Permutation test for a single orbit ($q$ in Section 2.4). |
 | `spectral_many.py` | Distribution of $q$ and uniformity test across 400 orbits (Section 2.4). |
 | `verify_preimage.py` | Compares the discriminant-based classification of preimage counts against measured data (239 pairs in Section 2.5). |
+| `verify_structure.py` | Checks the $(a, b)$-plane structure in Section 2.3 ($b \mapsto -b$ symmetry, invariance under $t = a^3/b^2$, counterexamples on the axes) and cross-checks the output of `main.cpp` against an independent Python implementation for $p \le 97$ (Section 3.1). |
 | `make_figures.py` | Generates all figures used in the report into `img/`. |
 
 ## Requirements
