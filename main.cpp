@@ -19,7 +19,7 @@
 //
 // ビルド (run.bat 参照):
 //   MSVC : cl /EHsc /O2 main.cpp /I"%HDF5_DIR%\include" /link /LIBPATH:"%HDF5_DIR%\lib" hdf5.lib
-//   MinGW: g++ -O2 -o main.exe main.cpp -lhdf5
+//   MinGW: g++ -O2 -std=c++17 -fopenmp -o main.exe main.cpp -lhdf5
 // -----------------------------------------------------------------------------
 
 #include <hdf5.h>
@@ -40,7 +40,7 @@
 // =============================================================================
 
 // この値以下の素数すべてについてファイルを生成する。
-// 下記の PRIMES 表にある値 (最大 499) まで指定可。
+// 下記の PRIMES 表にある値 (最大 1009) まで指定可。
 // それ以上は PRIMES を増やせば実行できますが、
 // 非常に計算能力の高いコンピュータでない場合は強く非推奨です。
 // 実測しましたが、何日待っても計算が終わりません。
@@ -77,9 +77,8 @@ static const uint8_t ST_CONVERGE = 0;  // c
 static const uint8_t ST_LOOP     = 1;  // l
 static const uint8_t ST_ERROR    = 2;  // e (0 除算)
 
-// orbit_data をこの要素数ためたらファイルに追記する。
-// p=499 でも軌道全体は数 GB になるため、メモリに全部は載せない。
-static const size_t FLUSH_ELEMS = 1u << 20;  // 約 2 MB
+// 軌道全体は p=499 でも数 GB になるため、メモリに全部は載せず、
+// a のスラブ 1 枚ずつファイルに追記する（generate() 内）。
 
 // -----------------------------------------------------------------------------
 // HDF5 の細かい呼び出しをまとめるヘルパ
@@ -123,7 +122,7 @@ static void write_i64_attr(hid_t loc, const char* name, long long value) {
 static void write_str_attr(hid_t loc, const char* name, const std::string& value) {
     hid_t type = H5Tcopy(H5T_C_S1);
     // H5T_STR_NULLTERM ではサイズに NUL 終端の 1 バイトを含める必要がある。
-    // value.size() だけだと終端が書かれず、H5Tget_size() ぶんだけ確保して
+    // value.size() だけだと終端が書かれず、H5Tget_size() 分だけ確保して
     // C 文字列として読む処理がバッファ外を読む。
     check(H5Tset_size(type, value.size() + 1), name);
     check(H5Tset_strpad(type, H5T_STR_NULLTERM), name);
@@ -292,7 +291,7 @@ static void generate(int p) {
 #endif
     {
         // ---- ここから下はすべてスレッドローカル ----
-        std::vector<int16_t> obuf;                    // a スラブ 1 枚ぶんの軌道
+        std::vector<int16_t> obuf;                    // a スラブ 1 枚分の軌道
         std::vector<int64_t> off_slab((size_t)p * p);
         std::vector<int16_t> len_slab((size_t)p * p);
         std::vector<int16_t> per_slab((size_t)p * p);
